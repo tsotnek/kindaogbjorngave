@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quiz til Kinda og Bjørn Harald</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100svh; font: 18px/1.45 system-ui, sans-serif; color: #222; background: #7a1f2b; }
+  .bg img { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.5s; }
+  .bg img.on { opacity: 1; }
+  main { max-width: 34rem; margin: 0 auto; padding: 45svh 1rem 3rem; }
+  .card { background: #fffffff0; border-radius: 1rem; padding: 1.25rem; margin: 0 0 1rem; border: 0; box-shadow: 0 4px 20px #0005; }
+  h1 { margin: 0 0 .5rem; font-size: 1.7rem; line-height: 1.2; }
+  fieldset { min-width: 0; }
+  legend { float: left; width: 100%; font-weight: 700; padding: 0; margin-bottom: .5rem; }
+  label { clear: both; display: flex; gap: .7rem; align-items: center; padding: .6rem 0; }
+  input { width: 1.3rem; height: 1.3rem; flex: none; accent-color: #b3263a; }
+  button { width: 100%; padding: 1rem; font: 700 1.2rem system-ui, sans-serif; color: #fff; background: #b3263a; border: 0; border-radius: 1rem; }
+  button:disabled { opacity: .6; }
+  #status:empty { display: none; }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<main>
+  <div class="card"><h1>Kinda og Bjørn Harald</h1>Svar ærlig på quizen. Juryen følger med, og det kan hende det venter en premie.</div>
+  <form id="quiz"></form>
+  <div class="card" id="status" role="status"></div>
+</main>
+<script>
+// ===== EDIT THIS =====
+const PUSHOVER_TOKEN = "APP_TOKEN_HERE";
+const PUSHOVER_USER = "uo2hxfgvhzwsc7dvhataze8ewrjrhp";
+const QUESTIONS = [
+  // ["Spørsmål?", ["Svar 1", "Svar 2", "Svar 3"]],
+];
+const DONE = "Resultatet er klart: Dere vant begge to! Følg med på Vipps... 🎁";
+// =====================
+
+// Background slideshow: img/1.jpg to img/8.jpg in order, looping
+const photos = Array.from({ length: 8 }, (_, i) => Object.assign(new Image(), { src: `img/${i + 1}.jpg`, alt: "" }));
+document.querySelector(".bg").append(...photos);
+let current = 0;
+photos[0].className = "on";
+setInterval(() => {
+  photos[current].className = "";
+  current = (current + 1) % photos.length;
+  photos[current].className = "on";
+}, 5000);
+
+const form = document.getElementById("quiz"), status = document.getElementById("status");
+QUESTIONS.forEach(([question, options], i) => {
+  const set = document.createElement("fieldset");
+  set.className = "card";
+  set.append(Object.assign(document.createElement("legend"), { textContent: question }));
+  for (const value of options) {
+    const label = document.createElement("label");
+    label.append(Object.assign(document.createElement("input"), { type: "radio", name: "q" + i, value, required: true }), value);
+    set.append(label);
+  }
+  form.append(set);
+});
+const button = Object.assign(document.createElement("button"), { textContent: "Send inn" });
+form.append(button);
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  button.disabled = true;
+  status.textContent = "Juryen tenker...";
+  const data = new FormData(form);
+  const message = QUESTIONS.map(([question], i) => `${question} ${data.get("q" + i)}`).join("\n");
+  try {
+    const response = await fetch("https://api.pushover.net/1/messages.json", {
+      method: "POST",
+      body: new URLSearchParams({
+        token: PUSHOVER_TOKEN, user: PUSHOVER_USER,
+        title: "🎁 QUIZ FERDIG - SEND VIPPS NÅ", message: message.slice(0, 1024) || "Quizen er sendt inn.",
+        // priority 2 = repeat every 30 s until acknowledged (Pushover stops after 50 repeats)
+        priority: 2, retry: 30, expire: 10800, sound: "persistent",
+      }),
+    });
+    if (!response.ok) throw new Error(await response.text());
+    form.remove();
+    status.textContent = DONE;
+    scrollTo(0, 0);
+  } catch (error) {
+    console.error(error);
+    button.disabled = false;
+    status.textContent = "Juryen hørte dere ikke. Sjekk nettet og trykk Send inn på nytt.";
+  }
+});
+</script>
+</body>
+</html>
